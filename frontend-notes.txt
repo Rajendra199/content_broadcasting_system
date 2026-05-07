@@ -1,0 +1,340 @@
+# Frontend Technical Documentation
+
+## Project Structure
+
+### Architecture Overview
+- **Framework**: Next.js 14 with App Router
+- **Language**: JavaScript (ES6+)
+- **Styling**: Tailwind CSS with shadcn/ui components
+- **State Management**: React Context API + useState
+- **Form Handling**: React Hook Form with Zod validation
+- **HTTP Client**: Axios with interceptors
+- **Authentication**: JWT-based with localStorage
+
+### Folder Structure Explanation
+
+```
+src/
+├── app/                    # Next.js App Router pages
+│   ├── login/             # Public authentication page
+│   ├── teacher/           # Protected teacher routes
+│   ├── principal/         # Protected principal routes
+│   ├── live/              # Public live content viewing
+│   ├── layout.tsx         # Root layout with AuthProvider
+│   └── page.tsx           # Home page with role-based redirects
+├── components/            # Reusable React components
+│   ├── ui/               # shadcn/ui component library
+│   └── ProtectedRoute.jsx # Route protection HOC
+├── context/              # React Context providers
+│   └── AuthContext.jsx   # Authentication state management
+├── services/             # API service layer
+│   ├── auth.service.js   # Authentication API calls
+│   ├── content.service.js # Content management API calls
+│   └── approval.service.js # Approval workflow API calls
+├── utils/                # Utility functions and constants
+│   └── validation.js     # Zod schemas and validation helpers
+└── lib/                  # Library utilities
+    └── utils.ts          # Tailwind utility functions
+```
+
+## Authentication Flow
+
+### 1. Login Process
+```javascript
+// User submits login form -> authService.login()
+// Success: Store token and user in localStorage
+// Redirect based on user role
+// Failure: Display error message
+```
+
+### 2. Token Management
+- **Storage**: localStorage for token and user data
+- **Attachment**: Axios interceptor adds Bearer token to all requests
+- **Validation**: Automatic logout on 401 responses
+- **Cleanup**: Token removal on logout
+
+### 3. Role-Based Routing
+```javascript
+// ProtectedRoute component checks:
+// 1. Is user authenticated?
+// 2. Does user have required role?
+// 3. Redirect appropriately if conditions not met
+```
+
+## State Management Approach
+
+### Global State (AuthContext)
+```javascript
+const AuthContext = createContext({
+  user: null,
+  loading: true,
+  isAuthenticated: false,
+  login: async () => {},
+  logout: () => {},
+  getUserRole: () => null,
+});
+```
+
+### Local State Management
+- **useState** for component-specific state
+- **useEffect** for data fetching and side effects
+- **useMemo** for expensive computations
+- **Loading states** for all async operations
+
+## API Integration Architecture
+
+### Service Layer Pattern
+```javascript
+// No direct API calls in components
+// All API calls go through service files
+// Consistent error handling
+// Token management via interceptors
+```
+
+### Service File Structure
+```javascript
+export const serviceName = {
+  // Method: async (params) => {
+  //   try {
+  //     const response = await api.post('/endpoint', data);
+  //     return { success: true, data: response.data };
+  //   } catch (error) {
+  //     return { success: false, error: message };
+  //   }
+  // }
+};
+```
+
+### Error Handling Strategy
+- **Consistent Return Format**: { success: boolean, data?: any, error?: string }
+- **User-Friendly Messages**: Convert technical errors to user messages
+- **Graceful Degradation**: UI continues functioning during API failures
+- **Loading States**: Prevent duplicate requests and provide feedback
+
+## Form Validation Strategy
+
+### Zod Schema Definition
+```javascript
+const loginSchema = z.object({
+  email: z.string().email().min(1, 'Email is required'),
+  password: z.string().min(6, 'Password must be at least 6 characters'),
+});
+```
+
+### React Hook Form Integration
+```javascript
+const {
+  register,
+  handleSubmit,
+  formState: { errors },
+} = useForm({
+  resolver: zodResolver(loginSchema),
+});
+```
+
+### File Validation
+- **Client-side**: File type and size validation before upload
+- **Supported Formats**: JPG, PNG, GIF
+- **Max Size**: 10MB
+- **Preview**: FileReader API for image preview
+
+## Component Design Principles
+
+### Reusable UI Components
+- **shadcn/ui**: Modern, accessible component library
+- **Consistent Styling**: Tailwind CSS with design tokens
+- **Props Interface**: Clear prop definitions
+- **Composition**: Components compose together naturally
+
+### Component Architecture
+```javascript
+// Page Components (Route-specific)
+//   - Layout components (headers, navigation)
+//   - Feature components (forms, lists, cards)
+//   - Business logic components
+
+// UI Components (Reusable)
+//   - Form inputs (Input, Select, etc.)
+//   - Display components (Card, Badge, etc.)
+//   - Interactive components (Button, Dialog, etc.)
+```
+
+## Performance Optimizations
+
+### React Optimizations
+- **useMemo**: Expensive computations (filtering, sorting)
+- **useCallback**: Event handlers (to prevent unnecessary re-renders)
+- **Conditional Rendering**: Load components only when needed
+- **Key Props**: Proper keys for list rendering
+
+### Image Optimization
+- **Next.js Image**: Optimized image loading (future enhancement)
+- **Lazy Loading**: Images load as needed
+- **Responsive Images**: Appropriate sizes for different screens
+
+### Bundle Optimization
+- **Dynamic Imports**: Code splitting for large components
+- **Tree Shaking**: Unused code elimination
+- **Component Lazy Loading**: Route-based code splitting
+
+## Business Logic Implementation
+
+### Content Status Management
+```javascript
+export const getContentStatus = (startTime, endTime, status) => {
+  const now = new Date();
+  const start = new Date(startTime);
+  const end = new Date(endTime);
+
+  if (status !== CONTENT_STATUS.APPROVED) {
+    return status;
+  }
+
+  if (now < start) return 'scheduled';
+  if (now >= start && now <= end) return 'active';
+  return 'expired';
+};
+```
+
+### Scheduling Logic
+- **Time-based Status**: Content status changes based on schedule
+- **Client-side Calculation**: Status computed in frontend
+- **Auto-refresh**: Live page updates every 30 seconds
+- **Timezone Handling**: Uses browser timezone
+
+### Approval Workflow
+1. **Teacher Upload**: Content goes to "pending" status
+2. **Principal Review**: Approve or reject with reason
+3. **Status Update**: Content status changes immediately
+4. **Notification**: UI updates reflect changes
+
+## Edge Case Handling
+
+### Network Issues
+- **Retry Logic**: Exponential backoff for failed requests
+- **Offline Detection**: Network status monitoring
+- **Cached Data**: Display cached data when offline
+- **Error Boundaries**: Prevent app crashes
+
+### Data Validation
+- **API Response Validation**: Validate response structure
+- **Type Safety**: PropTypes for runtime validation
+- **Default Values**: Fallback values for missing data
+- **Null Checks**: Safe property access
+
+### User Experience
+- **Loading States**: Feedback during operations
+- **Empty States**: Helpful messages when no data
+- **Error Messages**: Clear, actionable error information
+- **Confirmation Dialogs**: Prevent accidental actions
+
+## Security Considerations
+
+### Authentication Security
+- **Token Storage**: localStorage (consider httpOnly cookies)
+- **Token Expiration**: Handle token refresh
+- **CSRF Protection**: Implement CSRF tokens
+- **Input Sanitization**: Prevent XSS attacks
+
+### Data Security
+- **Sensitive Data**: Don't store sensitive info in localStorage
+- **API Security**: HTTPS for all API calls
+- **Input Validation**: Server-side validation required
+- **File Upload Security**: Validate file types and sizes
+
+## Testing Strategy
+
+### Component Testing
+- **Unit Tests**: Individual component testing
+- **Integration Tests**: Component interaction testing
+- **User Flow Testing**: Complete user journey testing
+
+### API Testing
+- **Mock Services**: Mock API responses for testing
+- **Error Scenarios**: Test error handling
+- **Loading States**: Test loading state management
+
+## Deployment Considerations
+
+### Environment Variables
+```bash
+NEXT_PUBLIC_API_URL=http://localhost:3001/api
+NODE_ENV=production
+```
+
+### Build Optimization
+- **Production Build**: Optimized JavaScript bundles
+- **Asset Optimization**: Compressed images and assets
+- **Caching Strategy**: Proper cache headers
+- **CDN Integration**: Static asset delivery
+
+## Assumptions Made
+
+### Backend API Assumptions
+- **RESTful Design**: Standard REST API patterns
+- **JWT Authentication**: Bearer token authentication
+- **Error Responses**: Consistent error response format
+- **File Upload**: Multipart form data handling
+
+### Data Structure Assumptions
+```javascript
+// User Object
+{
+  id: string,
+  name: string,
+  email: string,
+  role: 'teacher' | 'principal'
+}
+
+// Content Object
+{
+  id: string,
+  title: string,
+  subject: string,
+  description: string,
+  fileUrl: string,
+  startTime: string,
+  endTime: string,
+  rotationDuration: number,
+  status: 'pending' | 'approved' | 'rejected',
+  teacherId: string,
+  teacherName: string,
+  rejectionReason?: string
+}
+```
+
+## Limitations and Future Improvements
+
+### Current Limitations
+- **Real-time Updates**: Uses polling instead of WebSockets
+- **Offline Support**: No offline functionality
+- **File Types**: Limited to images only
+- **Scalability**: Single-tenant architecture
+
+### Future Enhancements
+- **WebSocket Integration**: Real-time updates
+- **PWA Support**: Offline functionality
+- **Video Support**: Extended file type support
+- **Multi-tenant**: Multiple institution support
+- **Analytics**: Content engagement tracking
+- **Notifications**: Email/push notifications
+
+## Development Guidelines
+
+### Code Quality Standards
+- **ESLint**: Consistent code formatting
+- **Prettier**: Code formatting standards
+- **Type Safety**: PropTypes for JavaScript
+- **Documentation**: JSDoc comments for functions
+
+### Git Workflow
+- **Feature Branches**: Separate branches for features
+- **Commit Messages**: Clear, descriptive commit messages
+- **Pull Requests**: Code review process
+- **Semantic Versioning**: Version management
+
+### Performance Monitoring
+- **Bundle Analysis**: Monitor bundle size
+- **Performance Metrics**: Page load times
+- **Error Tracking**: Client-side error monitoring
+- **User Analytics**: Usage pattern analysis
